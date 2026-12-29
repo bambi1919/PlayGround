@@ -3,10 +3,10 @@ import * as THREE from 'three';
 const $ = s => document.querySelector(s);
 const canvas = $('#scene');
 const tracks = [
-  {name:'Redrock Run',type:'CANYON / FAST',shape:[[0,0],[24,-7],[39,-27],[31,-52],[12,-64],[-15,-61],[-33,-45],[-38,-23],[-25,-5]],seed:2,color:0xc7803c,accent:'#e5a056',trees:38},
-  {name:'Pine Hollow',type:'FOREST / FLOW',shape:[[0,0],[19,-5],[35,-20],[32,-38],[16,-49],[-3,-48],[-17,-36],[-34,-31],[-38,-15],[-22,-4]],seed:7,color:0xb88651,accent:'#b5ca77',trees:90},
-  {name:'Quarry 9',type:'QUARRY / TECH',shape:[[0,0],[15,-4],[23,-16],[17,-27],[30,-37],[20,-51],[-2,-55],[-18,-46],[-30,-50],[-38,-34],[-28,-22],[-34,-9],[-18,-1]],seed:11,color:0xb9824b,accent:'#d4b085',trees:19},
-  {name:'Dustbowl',type:'BADLANDS / WIDE',shape:[[0,0],[32,-2],[48,-18],[43,-40],[26,-57],[1,-62],[-22,-57],[-43,-44],[-48,-23],[-35,-6],[-15,1]],seed:15,color:0xc68a50,accent:'#edca85',trees:12}
+  {name:'Redrock Run',type:'CANYON / FAST',shape:[[0,0],[24,-7],[39,-27],[31,-52],[12,-64],[-15,-61],[-33,-45],[-38,-23],[-25,-5]],seed:2,color:0xc7803c,accent:'#e5a056',trees:38,bankGain:5.8},
+  {name:'Pine Hollow',type:'FOREST / FLOW',shape:[[0,0],[19,-5],[35,-20],[32,-38],[16,-49],[-3,-48],[-17,-36],[-34,-31],[-38,-15],[-22,-4]],seed:7,color:0xb88651,accent:'#b5ca77',trees:90,bankGain:3.2},
+  {name:'Quarry 9',type:'QUARRY / TECH',shape:[[0,0],[15,-4],[23,-16],[17,-27],[30,-37],[20,-51],[-2,-55],[-18,-46],[-30,-50],[-38,-34],[-28,-22],[-34,-9],[-18,-1]],seed:11,color:0xb9824b,accent:'#d4b085',trees:19,bankGain:9.2},
+  {name:'Dustbowl',type:'BADLANDS / WIDE',shape:[[0,0],[32,-2],[48,-18],[43,-40],[26,-57],[1,-62],[-22,-57],[-43,-44],[-48,-23],[-35,-6],[-15,1]],seed:15,color:0xc68a50,accent:'#edca85',trees:12,bankGain:1.8}
 ];
 let scene,camera,renderer,clock,trackGroup,worldGroup,kart,curve,trackLength,trackData=[],currentTrack=0;
 let mode='menu',paused=false,speed=0,distance=0,lateral=0,steerVel=0,raceElapsed=0,lap=0,wear=0,soundOn=true,audioCtx=null,lastToast=0;
@@ -85,12 +85,12 @@ function makeCurve(track){
 function buildTrack(index){
   if(trackGroup){scene.remove(trackGroup);disposeGroup(trackGroup)}
   trackGroup=new THREE.Group();scene.add(trackGroup);currentTrack=index;const tr=tracks[index];curve=makeCurve(tr);trackLength=curve.getLength();const count=560,width=8.5;trackData=[];
-  const centers=[],sides=[];
-  for(let i=0;i<=count;i++){const t=i/count,p=curve.getPointAt(t),tan=curve.getTangentAt(t).normalize();p.y=0.12+Math.sin(t*Math.PI*8+tr.seed)*.36+Math.sin(t*Math.PI*2)*.34;const side=new THREE.Vector3(-tan.z,0,tan.x).normalize();centers.push(p);sides.push(side);trackData.push({wear:0,mark:0});}
+  const centers=[],sides=[],bankSlopes=[];const sampleStep=1/count,segmentLength=trackLength/count;
+  for(let i=0;i<=count;i++){const t=i/count,p=curve.getPointAt(t),tan=curve.getTangentAt(t).normalize();p.y=0.12+Math.sin(t*Math.PI*8+tr.seed)*.36+Math.sin(t*Math.PI*2)*.34;const side=new THREE.Vector3(-tan.z,0,tan.x).normalize();const before=curve.getTangentAt((t-sampleStep+1)%1).normalize(),after=curve.getTangentAt((t+sampleStep)%1).normalize();const signedCurvature=(before.z*after.x-before.x*after.z)/(2*segmentLength);const bankSlope=THREE.MathUtils.clamp(signedCurvature*tr.bankGain,-.42,.42);centers.push(p);sides.push(side);bankSlopes.push(bankSlope);trackData.push({wear:0,mark:0});}
   // Broad groomed dirt lane, subtly crowned and shaded into realistic road shoulders.
   const pos=[],colors=[],indices=[];const across=12;
   for(let i=0;i<=count;i++)for(let j=0;j<=across;j++){
-    const q=j/across*2-1,p=centers[i].clone().addScaledVector(sides[i],q*width);const crown=(1-Math.abs(q))*.16;p.y+=crown;pos.push(p.x,p.y,p.z);
+    const q=j/across*2-1,p=centers[i].clone().addScaledVector(sides[i],q*width);const crown=(1-Math.abs(q))*.16;p.y+=bankSlopes[i]*q*width+crown;pos.push(p.x,p.y,p.z);
     const edge=Math.abs(q);const c=new THREE.Color().setHSL(.085+Math.sin(i*.19+tr.seed)*.008,.48, .27-edge*.055+Math.sin(i*.71+j*2.4)*.01);colors.push(c.r,c.g,c.b);
     if(i<count&&j<across){const a=i*(across+1)+j,b=a+across+1;indices.push(a,a+1,b,b,a+1,b+1)}
   }
@@ -98,12 +98,12 @@ function buildTrack(index){
   // Narrow, dark wheel-path ribbons start as faint grooves and deepen with repeated laps.
   const markPos=[],markColors=[],markIndices=[];
   for(let i=0;i<=count;i++)for(let path=0;path<2;path++)for(let edge=0;edge<2;edge++){
-    const x=(path===0?-.92:.92)+(edge===0?-.12:.12);const p=centers[i].clone().addScaledVector(sides[i],x);p.y+=.29;markPos.push(p.x,p.y,p.z);
+    const x=(path===0?-.92:.92)+(edge===0?-.12:.12);const p=centers[i].clone().addScaledVector(sides[i],x);p.y+=bankSlopes[i]*x+.29;markPos.push(p.x,p.y,p.z);
     const c=new THREE.Color(0x594331);const visibility=.003;markColors.push(c.r*visibility,c.g*visibility,c.b*visibility);
   }
   const rows=4;
   for(let i=0;i<count;i++)for(let p=0;p<2;p++){const base=i*rows+p*2;markIndices.push(base,base+1,base+rows,base+1,base+rows+1,base+rows)}
-  const markGeo=new THREE.BufferGeometry();markGeo.setAttribute('position',new THREE.Float32BufferAttribute(markPos,3));markGeo.setAttribute('color',new THREE.Float32BufferAttribute(markColors,3));markGeo.setIndex(markIndices);markGeo.computeVertexNormals();const marks=new THREE.Mesh(markGeo,matWear);marks.userData.colorAttribute=markGeo.attributes.color;trackGroup.add(marks);trackGroup.userData.marks=marks;trackGroup.userData.centers=centers;trackGroup.userData.sides=sides;trackGroup.userData.count=count;
+  const markGeo=new THREE.BufferGeometry();markGeo.setAttribute('position',new THREE.Float32BufferAttribute(markPos,3));markGeo.setAttribute('color',new THREE.Float32BufferAttribute(markColors,3));markGeo.setIndex(markIndices);markGeo.computeVertexNormals();const marks=new THREE.Mesh(markGeo,matWear);marks.userData.colorAttribute=markGeo.attributes.color;trackGroup.add(marks);trackGroup.userData.marks=marks;trackGroup.userData.centers=centers;trackGroup.userData.sides=sides;trackGroup.userData.bankSlopes=bankSlopes;trackGroup.userData.count=count;
   // Shoulder strips and clean white/ochre edge lines.
   for(const sideSign of [-1,1]){
     addRibbon(centers,sides,sideSign*(width+1.15),sideSign*(width+2.6),.05, MAT(0x635b43));
@@ -155,9 +155,14 @@ function onResize(){if(!renderer)return;camera.aspect=innerWidth/innerHeight;cam
 function nearestIndex(t){return Math.floor(((t%1+1)%1)*trackGroup.userData.count)}
 function updateKart(dt,instant=false){
   const t=((distance/trackLength)%1+1)%1;const point=curve.getPointAt(t),tangent=curve.getTangentAt(t).normalize(),side=new THREE.Vector3(-tangent.z,0,tangent.x).normalize();
-  const p=point.clone().addScaledVector(side,lateral);const grade=Math.sin(t*Math.PI*8+tracks[currentTrack].seed)*.36+Math.sin(t*Math.PI*2)*.34;p.y=.12+grade+.18;
-  kart.position.lerp(p,instant?1:Math.min(1,dt*12));const baseYaw=Math.atan2(-tangent.x,-tangent.z);kart.rotation.y=baseYaw+steerVel*.13;kart.rotation.z=instant?0:THREE.MathUtils.damp(kart.rotation.z,-steerVel*.025,4,dt);kart.rotation.x=instant?0:Math.sin(distance/trackLength*Math.PI*16+tracks[currentTrack].seed)*.015;
-  if(kart.userData.chassis)kart.userData.chassis.rotation.z=instant?0:THREE.MathUtils.damp(kart.userData.chassis.rotation.z,-steerVel*.018,5,dt);
+  const p=point.clone().addScaledVector(side,lateral);const grade=Math.sin(t*Math.PI*8+tracks[currentTrack].seed)*.36+Math.sin(t*Math.PI*2)*.34;
+  const index=nearestIndex(t),bankSlope=trackGroup.userData.bankSlopes[index]||0,bankAngle=Math.atan(bankSlope);
+  p.y=.12+grade+bankSlope*lateral+.18;
+  const baseYaw=Math.atan2(-tangent.x,-tangent.z);
+  kart.rotation.y=baseYaw+steerVel*.13;
+  kart.rotation.z=instant?bankAngle:THREE.MathUtils.damp(kart.rotation.z,bankAngle-steerVel*.03,4,dt);
+  kart.rotation.x=instant?0:THREE.MathUtils.damp(kart.rotation.x,Math.sin(distance/trackLength*Math.PI*16+tracks[currentTrack].seed)*.022,3,dt);
+  if(kart.userData.chassis)kart.userData.chassis.rotation.z=instant?0:THREE.MathUtils.damp(kart.userData.chassis.rotation.z,-steerVel*.025,3,dt);
   for(const item of wheelMeshes){if(item.front)item.group.rotation.y=steerVel*.035;if(!instant)item.wheel.rotation.x-=speed*dt*1.7;}
   const behind=new THREE.Vector3(0,5.1,10.8).applyAxisAngle(new THREE.Vector3(0,1,0),baseYaw);const target=p.clone().add(behind);target.y+=.7;
   if(instant){camera.position.copy(target);camera.lookAt(p.x,p.y+1.1,p.z)}else{camera.position.lerp(target,1-Math.exp(-dt*3.4));const look=p.clone().addScaledVector(tangent,4);look.y+=1;camera.lookAt(look)}
@@ -176,8 +181,8 @@ function finishRace(){mode='finish';$('#raceHud').classList.add('hidden');$('#ra
 function startAudio(){if(!soundOn)return;try{audioCtx ||= new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume()}catch{}}
 function engineSound(){if(!audioCtx||!soundOn||mode!=='race')return;const now=audioCtx.currentTime;if(!engineSound.osc){engineSound.osc=audioCtx.createOscillator();engineSound.gain=audioCtx.createGain();engineSound.filter=audioCtx.createBiquadFilter();engineSound.filter.type='lowpass';engineSound.filter.frequency.value=230;engineSound.osc.type='sawtooth';engineSound.osc.connect(engineSound.filter);engineSound.filter.connect(engineSound.gain);engineSound.gain.connect(audioCtx.destination);engineSound.osc.start();engineSound.gain.gain.value=0}engineSound.osc.frequency.setTargetAtTime(47+speed*3.8,now,.08);engineSound.gain.gain.setTargetAtTime(paused?.0001:.018+speed*.0008,now,.1)}
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.045);if(mode==='race'&&!paused){const gas=keys.KeyW||keys.ArrowUp||keys.mobile_gas,brake=keys.KeyS||keys.ArrowDown||keys.mobile_brake,left=keys.KeyA||keys.ArrowLeft||keys.mobile_left,right=keys.KeyD||keys.ArrowRight||keys.mobile_right,hand=keys.Space;
-    const off= Math.abs(lateral)>6.6;const accel=gas?17:0;const braking=brake?27:0;speed+=accel*dt;speed-=braking*dt;speed-= (1.25+(off?speed*.23:0)+(hand?speed*.75:0))*dt;speed=THREE.MathUtils.clamp(speed,-3,31);
-    const steer=(right?1:0)-(left?1:0);steerVel=THREE.MathUtils.damp(steerVel,steer*(.6+Math.min(speed/20,.55)),hand?3.4:5.4,dt);lateral+=steerVel*(.5+Math.max(speed,0)*.18)*dt*(hand?2.3:1);
+    const off= Math.abs(lateral)>6.6;const accel=gas?15:0;const braking=brake?29:0;speed+=accel*dt;speed-=braking*dt;speed-= (1.55+(off?speed*.28:0)+(hand?speed*.82:0))*dt;speed=THREE.MathUtils.clamp(speed,-3,29);
+    const steer=(right?1:0)-(left?1:0);steerVel=THREE.MathUtils.damp(steerVel,steer*(.53+Math.min(speed/18,.48)),hand?2.8:4.2,dt);lateral+=steerVel*(.46+Math.max(speed,0)*.17)*dt*(hand?2.45:1);
     lateral*=Math.max(0,1-dt*(Math.abs(steer)<.01?.19:.035));if(Math.abs(lateral)>9.7){lateral=Math.sign(lateral)*9.7;speed*=.94}
     const driftFactor=1+Math.min(Math.abs(steerVel)*.04,.07);distance+=Math.max(-2,speed)*dt*driftFactor;if(distance<0)distance=0;raceElapsed+=dt;updateWear(dt);updateHUD();
     if(lastToast>0){lastToast-=dt;if(lastToast<=0)$('#trackToast').classList.add('hidden')}
