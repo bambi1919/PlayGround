@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#101513" />
+  <link rel="icon" href="data:," />
+  <title>DIRTLINE — Off-road kart racing</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js"}}</script>
+</head>
+<body>
+  <main class="game-shell">
+    <canvas id="scene" aria-label="3D dirt kart racing game"></canvas>
+    <div class="vignette"></div>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Dirtline home"><span class="brand-mark">D</span><span>DIRT<span class="brand-light">LINE</span></span></a>
+      <div class="season"><span class="live-dot"></span> ROOKIE SERIES <span class="season-divider">/</span> EVENT 01</div>
+      <button class="sound-button" id="soundToggle" aria-label="Toggle sound"><span class="sound-icon">♪</span><span class="sound-label">SOUND ON</span></button>
+    </header>
+
+    <section class="race-hud hidden" id="raceHud" aria-live="polite">
+      <div class="hud-left">
+        <div class="hud-tile lap-tile"><span class="eyebrow">LAP</span><div><strong id="lapCurrent">01</strong><span class="slash">/</span><span id="lapTotal">03</span></div></div>
+        <div class="hud-tile time-tile"><span class="eyebrow">RACE TIME</span><strong id="raceTime">00:00.00</strong></div>
+      </div>
+      <div class="hud-center"><span class="speed-number" id="speed">000</span><span class="speed-unit">KM/H</span></div>
+      <div class="hud-right"><div class="wear-card"><div class="wear-top"><span class="eyebrow">TRACK WEAR</span><span id="wearValue">0%</span></div><div class="wear-meter"><i id="wearFill"></i></div><span class="wear-caption">YOUR LINES LEAVE A MARK</span></div><button class="pause-button" id="pauseButton">Ⅱ <span>PAUSE</span></button></div>
+      <div class="progress-track"><i id="raceProgress"></i></div>
+    </section>
+
+    <section class="welcome-screen" id="welcomeScreen">
+      <div class="welcome-copy">
+        <div class="kicker"><span class="kicker-line"></span> THE DIRT IS YOURS TO SHAPE</div>
+        <h1>FIND YOUR<br><span>OWN LINE.</span></h1>
+        <p class="intro">Four tracks. One living surface. Every lap changes the race.</p>
+        <div class="track-picker" id="trackPicker" aria-label="Select a track"></div>
+        <div class="welcome-actions"><button class="start-button" id="startButton"><span>START ENGINE</span><b>↗</b></button><div class="control-hint"><span class="keycap">W</span><span class="keycap">A</span><span class="keycap">S</span><span class="keycap">D</span><span class="keycap-space">SPACE</span><span class="hint-label">TO DRIVE</span></div></div>
+      </div>
+      <div class="welcome-aside"><span class="aside-line"></span><span>01 — 04</span><span class="aside-caption">CHOOSE<br>YOUR CIRCUIT</span></div>
+      <div class="bottom-meta"><span>GRAVEL / GRIT / GLORY</span><span>BUILT FOR THE BACKROAD</span></div>
+    </section>
+
+    <section class="pause-screen hidden" id="pauseScreen"><div class="pause-panel"><span class="kicker">TAKE A BREATHER</span><h2>RACE<br><span>PAUSED.</span></h2><button class="start-button" id="resumeButton"><span>BACK TO RACE</span><b>↗</b></button><button class="text-button" id="restartButton">RESTART THIS TRACK</button><button class="text-button" id="menuButton">CHANGE CIRCUIT</button></div></section>
+    <section class="finish-screen hidden" id="finishScreen"><div class="finish-panel"><span class="kicker">CHECKERED FLAG</span><h2>THAT'S A<br><span>WRAP.</span></h2><div class="finish-time"><span>YOUR TIME</span><strong id="finalTime">00:00.00</strong></div><div class="finish-stats"><div><span>TRACK WEAR</span><strong id="finalWear">0%</strong></div><div><span>LAPS COMPLETE</span><strong>03 / 03</strong></div></div><button class="start-button" id="againButton"><span>RACE AGAIN</span><b>↗</b></button><button class="text-button" id="finishMenuButton">CHOOSE ANOTHER TRACK</button></div></section>
+
+    <aside class="race-controls hidden" id="raceControls"><span><b>W</b> ACCELERATE</span><span><b>A</b><b>D</b> STEER</span><span><b>S</b> BRAKE</span><span><b>SPACE</b> HANDBRAKE</span><span><b>ESC</b> PAUSE</span></aside>
+    <div class="mobile-controls hidden" id="mobileControls"><button data-control="left">‹</button><div><button data-control="brake">−</button><button class="mobile-gas" data-control="gas">▲</button></div><button data-control="right">›</button></div>
+    <div class="track-toast hidden" id="trackToast"><span class="toast-dot"></span><span id="toastText">RACE READY</span></div>
+    <div class="loading" id="loading"><span class="loader-mark">D</span><span>BUILDING THE TRACK</span></div>
+  </main>
+  <script type="module" src="game.js"></script>
+</body>
+</html>
